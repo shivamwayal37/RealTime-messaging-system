@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple CORS & CSRF Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .test { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #e6f7e6; border-color: #4CAF50; }
+        .error { background-color: #ffebee; border-color: #f44336; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 3px; overflow-x: auto; }
+        button { padding: 8px 12px; margin-right: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Simple CORS & CSRF Test</h1>
+    
+    <div class="test">
+        <h3>1. Get CSRF Token</h3>
+        <button onclick="getCsrfToken()">Get Token</button>
+        <div id="tokenResult"></div>
+    </div>
+    
+    <div class="test">
+        <h3>2. Test Public Endpoint (No Auth)</h3>
+        <button onclick="testPublic()">Test Public</button>
+        <div id="publicResult"></div>
+    </div>
+    
+    <div class="test">
+        <h3>3. Test Protected Endpoint (Requires CSRF Token)</h3>
+        <button onclick="testProtected()">Test Protected</button>
+        <div id="protectedResult"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8080/api';
+        let csrfToken = '';
+
+        function showResult(elementId, success, data) {
+            const div = document.getElementById(elementId);
+            div.className = success ? 'success' : 'error';
+            div.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+        }
+
+        async function getCsrfToken() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/csrf-token`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: { 'Accept': 'application/json' }
+                });
+                
+                const data = await response.json();
+                csrfToken = data.data?.token || '';
+                
+                if (csrfToken) {
+                    showResult('tokenResult', true, {
+                        status: 'success',
+                        message: 'CSRF token retrieved',
+                        token: csrfToken.substring(0, 10) + '...',
+                        fullResponse: data
+                    });
+                } else {
+                    showResult('tokenResult', false, {
+                        status: 'error',
+                        message: 'No token in response',
+                        response: data
+                    });
+                }
+            } catch (error) {
+                showResult('tokenResult', false, {
+                    status: 'error',
+                    message: error.message,
+                    details: 'Check console for more info'
+                });
+                console.error('Error:', error);
+            }
+        }
+
+        async function testPublic() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/test/public`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: { 'Accept': 'application/json' }
+                });
+                
+                const data = await response.json();
+                showResult('publicResult', response.ok, data);
+            } catch (error) {
+                showResult('publicResult', false, {
+                    status: 'error',
+                    message: error.message,
+                    details: 'Check console for more info'
+                });
+                console.error('Error:', error);
+            }
+        }
+
+        async function testProtected() {
+            if (!csrfToken) {
+                showResult('protectedResult', false, {
+                    status: 'error',
+                    message: 'No CSRF token. Get one first.'
+                });
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/test/protected`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-XSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({ test: 'data' })
+                });
+                
+                const data = await response.json();
+                showResult('protectedResult', response.ok, data);
+            } catch (error) {
+                showResult('protectedResult', false, {
+                    status: 'error',
+                    message: error.message,
+                    details: 'Check console for more info'
+                });
+                console.error('Error:', error);
+            }
+        }
+    </script>
+</body>
+</html>

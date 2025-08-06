@@ -1,0 +1,126 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+  ssl:
+    enabled: false
+
+spring:
+  application:
+    name: chat-app
+  
+  # Disable Kafka auto-configuration since it's not being used
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+  
+  # MongoDB configuration
+  data:
+    mongodb:
+      # Local MongoDB connection
+      uri: mongodb://localhost:27017/chatdb
+      auto-index-creation: true
+      auto-create-collections: true
+      auto-index-creation-drop-duplicates: true
+# Application properties
+app:
+  jwt:
+    secret: 58f6f264c0257e26789e6d008df5ff1d7e4fe1e86a22f546db863838a62f1f3d
+    expiration-ms: 86400000 # 24 hours
+  
+  # CORS Configuration
+  cors:
+    # List of allowed origins (comma-separated, use * for all)
+    allowed-origins: "http://localhost:3000,http://127.0.0.1:3000"
+    
+    # Allowed HTTP methods
+    allowed-methods: "GET,POST,PUT,DELETE,PATCH,OPTIONS,HEAD"
+    
+    # Allowed request headers
+    allowed-headers: >
+      Authorization,Content-Type,X-Requested-With,Accept,Origin,
+      Access-Control-Request-Method,Access-Control-Request-Headers,
+      X-CSRF-TOKEN,X-XSRF-TOKEN,XSRF-TOKEN
+    
+    # Exposed response headers
+    exposed-headers: >
+      Authorization,Content-Type,X-Requested-With,Origin,Accept,
+      X-CSRF-TOKEN,X-XSRF-TOKEN,XSRF-TOKEN,Set-Cookie
+    
+    # Allow credentials (cookies, authorization headers, etc.)
+    allow-credentials: true
+    
+    # Maximum age for CORS preflight response caching (in seconds)
+    max-age: 3600
+
+  # CSRF Configuration
+  csrf:
+    cookie:
+      name: XSRF-TOKEN           # Cookie name for CSRF token
+      http-only: false           # Must be accessible to JavaScript
+      secure: false              # Set to true in production with HTTPS
+      path: /                    # Cookie path
+      domain: null               # Cookie domain (null for current domain)
+      same-site: Lax             # Lax for CSRF protection
+    
+    # Header name for CSRF token
+    header:
+      name: X-XSRF-TOKEN
+    
+    # Parameter name for CSRF token (for form submissions)
+    parameter:
+      name: _csrf
+  
+  kafka:
+    bootstrap-servers: localhost:9092
+    properties:
+      security:
+        protocol: PLAINTEXT
+    consumer:
+      group-id: chat-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring:
+          json:
+            trusted:
+              packages: "*"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+  
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8080
+          jwk-set-uri: http://localhost:8080/oauth2/jwks
+  
+  websocket:
+    endpoint: /ws
+    topic:
+      public: /topic/public
+      private: /user/queue/private
+      user: /user/queue/messages
+    app:
+      destination-prefix: /app
+    broker:
+      destination-prefix: /topic
+
+# JWT configuration
+jwt:
+  secret: 58f6f264c0257e26789e6d008df5ff1d7e4fe1e86a22f546db863838a62f1f3d
+  expiration: 86400000 # 24 hours in milliseconds
+      
+logging:
+  level:
+    org:
+      springframework:
+        web: INFO
+        security: DEBUG
+      mongodb: DEBUG
+    com:
+      example:
+        chat: DEBUG
+
+    
